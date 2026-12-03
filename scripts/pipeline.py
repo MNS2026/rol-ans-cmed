@@ -55,15 +55,25 @@ def descobre_cmed():
     return arq, url
 
 def descobre_rol():
-    """O nome do PDF do Anexo II carrega a RN vigente: ..._RN676.2026.pdf"""
+    """O nome do PDF do Anexo II carrega a RN vigente.
+
+    O formato do nome ja mudou uma vez (nov/2026, RN 683): era
+    Anexo_II_DUT_2021_RN_465.2021_RN676.2026.pdf e passou a
+    anexo_ii_dut_2021_rn_465-2021_rn683-2026.pdf. A busca ignora maiusculas e aceita
+    '.' ou '-' antes do ano; o vigente e o de RN mais recente (ano, numero)."""
     html = pagina(PAG_ROL)
-    urls = re.findall(r"https?://[^\"'<> ]*Anexo_II_DUT[^\"'<> ]*\.pdf", html)
+    urls = set(re.findall(r"https?://[^\"'<> ]*anexo_ii_dut[^\"'<> ]*\.pdf", html, re.IGNORECASE))
     if not urls:
         raise RuntimeError("nao encontrei o Anexo II na pagina de atualizacao do Rol da ANS")
-    url = sorted(set(urls))[-1]
+
+    def rn_do_nome(u):
+        m = re.search(r"_rn(\d{3,4})[.\-](\d{4})\.pdf$", u, re.IGNORECASE)
+        return (int(m.group(2)), int(m.group(1))) if m else (0, 0)
+
+    url = max(urls, key=lambda u: (rn_do_nome(u), u))
     arq = url.rsplit("/", 1)[-1]
-    m = re.search(r"_RN(\d{3})\.(\d{4})\.pdf$", arq)
-    return arq, url, (f"{m.group(1)}/{m.group(2)}" if m else "desconhecida")
+    ano, num = rn_do_nome(url)
+    return arq, url, (f"{num}/{ano}" if num else "desconhecida")
 
 # ------------------------------------------------------------------ Anexo II
 def texto_do_pdf(caminho):
